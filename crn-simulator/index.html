@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigenic Cooperation Simulator | Viral Cross-Immunoreactivity Networks</title>
+    <meta name="description" content="An interactive simulator for antigenic cooperation and local immunodeficiency in viral cross-immunoreactivity networks (CRNs) using ODE models.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <i class="fa-solid fa-virus-covid logo-icon"></i>
+                <div class="logo-text">
+                    <h1>Antigenic Cooperation</h1>
+                    <span>Cross-Immunoreactivity Network Simulator</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-theme-toggle" class="btn btn-icon" title="Toggle Theme">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+                <a href="https://arxiv.org/abs/2405.18402" target="_blank" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-file-pdf"></i> Read Paper
+                </a>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="workspace">
+            <!-- Sidebar Panel (Configurations) -->
+            <aside class="config-sidebar scrollable-panel">
+                <!-- Section 1: Presets -->
+                <section class="config-section">
+                    <h2 class="section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Model Templates</h2>
+                    <div class="presets-grid">
+                        <button class="btn btn-preset active" id="preset-3cycle">
+                            <span class="preset-name">3-Cycle Network</span>
+                            <span class="preset-desc">3 Persistent Nodes</span>
+                        </button>
+                        <button class="btn btn-preset" id="preset-1altruist">
+                            <span class="preset-name">1 Altruist + 2 Persistent</span>
+                            <span class="preset-desc">Basic Altruistic Load</span>
+                        </button>
+                        <button class="btn btn-preset" id="preset-2altruists">
+                            <span class="preset-name">2 Altruists + 4 Persistent</span>
+                            <span class="preset-desc">Altruist Independence</span>
+                        </button>
+                        <button class="btn btn-preset" id="preset-custom">
+                            <span class="preset-name">Blank / Custom</span>
+                            <span class="preset-desc">Build from Scratch</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Section 2: Global Constants -->
+                <section class="config-section">
+                    <h2 class="section-title"><i class="fa-solid fa-sliders"></i> Global Parameters</h2>
+                    <div class="param-group grid-2col">
+                        <div class="param-input">
+                            <label for="param-n">Network Size (n)</label>
+                            <input type="number" id="param-n" min="2" max="15" value="3">
+                        </div>
+                        <div class="param-input">
+                            <label for="param-p">Neutralization Efficiency (p)</label>
+                            <input type="number" id="param-p" step="0.1" value="2.0">
+                        </div>
+                        <div class="param-input">
+                            <label for="param-c">Immune Stimulation (c)</label>
+                            <input type="number" id="param-c" step="0.01" value="0.10">
+                        </div>
+                        <div class="param-input">
+                            <label for="param-b">Clearance Rate (b)</label>
+                            <input type="number" id="param-b" step="0.01" value="0.10">
+                        </div>
+                        <div class="param-input">
+                            <label for="param-alpha">Stimulation Coeff (α)</label>
+                            <input type="number" id="param-alpha" step="0.05" min="0.01" max="0.99" value="0.75">
+                        </div>
+                        <div class="param-input">
+                            <label for="param-k">Neutralization Exp (k)</label>
+                            <input type="number" id="param-k" step="0.5" min="0.5" max="5.0" value="2.0">
+                        </div>
+                    </div>
+                    <div class="param-info-row">
+                        <span>Neutralization Coeff (β = α<sup>k</sup>): </span>
+                        <strong id="val-beta">0.5625</strong>
+                    </div>
+                </section>
+
+                <!-- Section 3: Simulation Parameters -->
+                <section class="config-section">
+                    <h2 class="section-title"><i class="fa-solid fa-clock"></i> Simulation Control</h2>
+                    <div class="param-group grid-2col">
+                        <div class="param-input">
+                            <label for="param-t">Max Duration (T)</label>
+                            <input type="number" id="param-t" step="100" min="100" max="5000" value="1000">
+                        </div>
+                        <div class="param-input">
+                            <label for="param-dt">Step Size (dt)</label>
+                            <input type="number" id="param-dt" step="0.01" min="0.005" max="0.5" value="0.05">
+                        </div>
+                    </div>
+                    <div class="sim-actions">
+                        <button id="btn-run" class="btn btn-primary"><i class="fa-solid fa-play"></i> Run Simulation</button>
+                        <button id="btn-reset" class="btn btn-secondary"><i class="fa-solid fa-rotate-left"></i> Reset System</button>
+                    </div>
+                </section>
+
+                <!-- Section 4: Node Specific Settings -->
+                <section class="config-section">
+                    <div class="section-header-flex">
+                        <h2 class="section-title"><i class="fa-solid fa-dna"></i> Node Parameters</h2>
+                        <button id="btn-bulk-node" class="btn btn-link btn-xs"><i class="fa-solid fa-arrows-spin"></i> Reset Node Defaults</button>
+                    </div>
+                    <div class="node-list-container scrollable-subpanel">
+                        <table class="node-param-table">
+                            <thead>
+                                <tr>
+                                    <th>Node</th>
+                                    <th>Rep. Rate (f<sub>i</sub>)</th>
+                                    <th>x<sub>i</sub>(0)</th>
+                                    <th>r<sub>i</sub>(0)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="node-params-body">
+                                <!-- Dynamic rows will be inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Section 5: Adjacency Matrix Matrix Checklist -->
+                <section class="config-section">
+                    <h2 class="section-title"><i class="fa-solid fa-table-cells"></i> Adjacency Matrix (A)</h2>
+                    <p class="section-instruction">Check cell (i, j) if antibodies against i neutralize variant j (Edge i → j).</p>
+                    <div class="matrix-container scrollable-subpanel">
+                        <table class="matrix-table" id="matrix-table">
+                            <!-- Dynamic Matrix Checkboxes -->
+                        </table>
+                    </div>
+                </section>
+            </aside>
+
+            <!-- Main Display Area -->
+            <section class="main-display">
+                <!-- Top Row: Interactive SVG Graph Canvas -->
+                <div class="display-panel graph-panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title"><i class="fa-solid fa-circle-nodes"></i> Interactive Cross-Immunoreactivity Network</h2>
+                        <div class="panel-instructions">
+                            <span><i class="fa-solid fa-circle-info"></i> Click background to add nodes (up to n). Drag node to node to draw edge. Right-click node/edge to delete.</span>
+                        </div>
+                    </div>
+                    <div class="graph-canvas-container">
+                        <!-- SVG editor for Graph -->
+                        <svg id="graph-svg" viewBox="0 0 800 500" width="100%" height="100%">
+                            <!-- Markers for directed arrows -->
+                            <defs>
+                                <marker id="arrow" viewBox="0 0 10 10" refX="24" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-edge)"></path>
+                                </marker>
+                                <marker id="arrow-selected" viewBox="0 0 10 10" refX="24" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-accent)"></path>
+                                </marker>
+                                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                                    <feGaussianBlur stdDeviation="5" result="blur"></feGaussianBlur>
+                                    <feComposite in="SourceGraphic" in2="blur" operator="over"></feComposite>
+                                </filter>
+                            </defs>
+                            <g id="svg-links-group"></g>
+                            <g id="svg-nodes-group"></g>
+                        </svg>
+                        <div class="graph-legend">
+                            <span class="legend-item"><span class="legend-color persistent"></span>Persistent (Red)</span>
+                            <span class="legend-item"><span class="legend-color altruistic"></span>Altruistic (Blue)</span>
+                            <span class="legend-item"><span class="legend-color neutral"></span>Neutral (Green)</span>
+                            <span class="legend-item"><span class="legend-color transient"></span>Transient (Gray)</span>
+                            <span class="legend-item"><span class="legend-color unsimulated"></span>Unsimulated (Outline)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Row: Multi-Tab Results Display -->
+                <div class="display-panel results-panel">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="tab-chart"><i class="fa-solid fa-chart-line"></i> Concentration Trajectories</button>
+                        <button class="tab-btn" data-tab="tab-table"><i class="fa-solid fa-list-check"></i> Steady-State Analysis</button>
+                        <button class="tab-btn" data-tab="tab-theory"><i class="fa-solid fa-graduation-cap"></i> Theoretical Notes</button>
+                    </div>
+
+                    <div class="tab-content active" id="tab-chart">
+                        <div class="chart-flex-container">
+                            <div class="chart-wrapper">
+                                <h3>Virus Population (x<sub>i</sub>)</h3>
+                                <canvas id="chart-virus"></canvas>
+                            </div>
+                            <div class="chart-wrapper">
+                                <h3>Immune Response (r<sub>i</sub>)</h3>
+                                <canvas id="chart-immune"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="tab-table">
+                        <div class="results-table-container">
+                            <table class="results-table" id="results-table">
+                                <thead>
+                                    <tr>
+                                        <th>Node ID</th>
+                                        <th>Role / Classification</th>
+                                        <th>Final Population (x<sub>i</sub>*)</th>
+                                        <th>Final Immune (r<sub>i</sub>*)</th>
+                                        <th>Base Immune (r<sub>i</sub><sup>°</sup> = f<sub>i</sub>/p)</th>
+                                        <th>Status Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="results-table-body">
+                                    <tr>
+                                        <td colspan="6" class="text-muted text-center">Run the simulation to see steady-state results.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="results-summary-text" class="results-summary-card">
+                            <!-- Dynamic summary of results based on mathematical proofs -->
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="tab-theory">
+                        <div class="theory-container">
+                            <h3>Antigenic Cooperation and Local Immunodeficiency (LI)</h3>
+                            <p>This web application models the cross-immunoreactivity network (CRN) equations published in 2026 by Leonid Bunimovich and Athulya Ram. The model separates <strong>antigenicity</strong> (the ability to bind antibodies) and <strong>immunogenicity</strong> (the ability to stimulate immune responses).</p>
+                            
+                            <div class="theory-box-grid">
+                                <div class="theory-card">
+                                    <h4>Persistent Node (Red)</h4>
+                                    <p>A viral variant that successfully evades the immune response. In steady state, its population remains positive ($x_i^* > 0$), while the immune response against it is lower than it would be without cross-reactivity ($r_i^* < r_i^{\circ}$).</p>
+                                </div>
+                                <div class="theory-card">
+                                    <h4>Altruistic Node (Blue)</h4>
+                                    <p>A viral variant that sacrifices its own fitness to shield other variants. It is cleared by the immune system ($x_i^* = 0$), but elicits a massive immune response ($r_i^* > r_i^{\circ}$) that neutralizes other nodes due to cross-reactivity.</p>
+                                </div>
+                                <div class="theory-card">
+                                    <h4>Neutral Node (Green)</h4>
+                                    <p>A variant that behaves as if there is no cross-reactivity ($x_i^* > 0, r_i^* = r_i^{\circ}$). It is unaffected by the network's cooperative dynamics.</p>
+                                </div>
+                                <div class="theory-card">
+                                    <h4>Transient Node (Gray)</h4>
+                                    <p>A variant that is cleared by the immune system without establishing a persistent response ($x_i^* = r_i^* = 0$). It exists only temporarily in the host.</p>
+                                </div>
+                            </div>
+
+                            <h4>Key Results Evaluated in the Simulator</h4>
+                            <ul>
+                                <li><strong>The 3-Cycle Network</strong>: A directed loop where all nodes are persistent variants ($r_i^* < r_i^{\circ}$). This network is capable of sustaining local immunodeficiency without any altruistic variants!</li>
+                                <li><strong>Maximal Load Limit</strong>: The paper analytically proves that a single altruist supporting $n_p$ persistent variants distributes its capacity equally. The persistent populations settle at $x_i^* = \frac{b f_p}{n_p \beta c p}$, while the immune response on the altruist remains constant at $r_a = \frac{f_p}{\beta p}$. As more persistent variants are added, $x_i^*$ decreases, which explains the physical limits of viral loads in the presence of altruistic variants.</li>
+                                <li><strong>Altruist Autonomy</strong>: Adding connections between altruists does not change their individual capacity to support persistent variants. They act as independent sources of immunodeficient niches.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Bulk Update Modal -->
+    <div id="bulk-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="bulk-close">&times;</span>
+            <h2>Bulk Parameter Editor</h2>
+            <p>Set parameters for all nodes in the network simultaneously.</p>
+            <div class="param-group grid-3col">
+                <div class="param-input">
+                    <label for="bulk-f">Replication Rate (f)</label>
+                    <input type="number" id="bulk-f" step="0.5" value="3.0">
+                </div>
+                <div class="param-input">
+                    <label for="bulk-x">Initial Pop x(0)</label>
+                    <input type="number" id="bulk-x" step="0.1" value="0.5">
+                </div>
+                <div class="param-input">
+                    <label for="bulk-r">Initial Immune r(0)</label>
+                    <input type="number" id="bulk-r" step="0.1" value="0.5">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button id="btn-bulk-apply" class="btn btn-primary">Apply to All Nodes</button>
+                <button id="btn-bulk-cancel" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
